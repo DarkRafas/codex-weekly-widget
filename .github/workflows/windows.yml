@@ -1,0 +1,43 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile Windows widget
+        run: .\build.ps1
+      - name: Run smoke test and verify preview
+        run: |
+          Remove-Item -LiteralPath preview.png
+          $test = Start-Process .\CodexWidget.exe -ArgumentList '--test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Smoke test failed ($($test.ExitCode))" }
+          if ((Get-Item preview.png).Length -lt 1) { throw "Empty preview" }
+      - name: Calculate SHA-256
+        run: |
+          $hash = (Get-FileHash CodexWidget.exe -Algorithm SHA256).Hash
+          "$hash  CodexWidget.exe" | Set-Content CodexWidget.exe.sha256 -Encoding ascii
+          "Unsigned CodexWidget.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - name: Save unsigned test build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CodexWidget-unsigned-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            CodexWidget.exe
+            CodexWidget.exe.sha256
+            preview.png
