@@ -1,5 +1,8 @@
 # Codex Weekly Widget
 
+[![Windows build](https://github.com/DarkRafas/codex-weekly-widget/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/DarkRafas/codex-weekly-widget/actions/workflows/windows.yml)
+[Download for Windows](https://github.com/DarkRafas/codex-weekly-widget/releases/latest) · [Privacy policy](#data-and-limitations) · [Code signing policy](#code-signing-policy)
+
 Keep your weekly Codex usage and reset countdown on your Windows desktop. This unofficial widget reads local Codex session logs. It makes no network requests and needs no API key.
 
 ![Widget showing sample usage of 42 percent](preview.png)
@@ -16,11 +19,43 @@ Click **−** to hide the widget. Click its tray icon or run the executable agai
 
 ## Data and limitations
 
+### Privacy policy
+
+The widget has no telemetry and sends no information to other systems. It processes session files locally to find weekly usage events. Enabling **Start with Windows** adds the executable path to the current user's Windows startup registry entries. Disabling the option removes that entry.
+
 The widget reads recent rollout JSONL files under `%USERPROFILE%\.codex\sessions` or `%CODEX_HOME%\sessions`. These files can contain private conversations. Please keep them out of issue reports. The widget saves preferences, window position, alert state and the last weekly reading in `%LOCALAPPDATA%\CodexWeeklyWidget\settings.json`.
 
 It looks for a 10,080-minute Codex limit in either usage window. The reported timestamp shows how fresh the reading is. If the reset passes, the widget waits for a new report. Activity on other devices and account switches can leave an old reading on screen. Only recent logs and the last 4 MiB of each candidate file are checked. Some plans or client versions may omit these events. Changes to Codex log formats may break detection.
 
 To uninstall, disable **Start with Windows**, exit, and delete the executable and settings folder.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Waiting for a report | Use Codex locally, then choose **Refresh** from the widget menu. A weekly usage event must appear in the local logs before a percentage can be shown. |
+| Reading looks out of date | Check **Reported**. The countdown runs locally even when usage reports stop. After a reset, the widget waits for a fresh reading. |
+| Widget disappeared | Click the tray icon. If your monitor layout changed, right-click the icon and select **Move to primary screen**. |
+| No alerts | Enable alerts before the next threshold and check Windows notification settings. Previously crossed thresholds are skipped. |
+
+[Report a problem](https://github.com/DarkRafas/codex-weekly-widget/issues) with the widget version, Windows version and steps to reproduce. Omit logs, settings, account details and private screenshots.
+
+## Code signing policy
+
+**Version 1.0.0 is unsigned.** We are preparing to apply for free code signing through [SignPath.io](https://about.signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/). The project has not received approval. No signing integration is active.
+
+[DarkRafas](https://github.com/DarkRafas) is the sole maintainer, committer, reviewer and release approver. There is no independent review step today. See the [privacy policy](#data-and-limitations) for details on local data handling.
+
+### Verify a download
+
+From the folder containing the downloaded executable, run these commands in PowerShell before opening it.
+
+```powershell
+Get-FileHash .\CodexWidget.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\CodexWidget.exe | Select-Object Status, SignerCertificate
+```
+
+Compare the full hash with the [release notes for your version](https://github.com/DarkRafas/codex-weekly-widget/releases). If it differs, do not run the file. A matching checksum confirms the file matches the published hash. It does not establish publisher identity. Expect **NotSigned** for v1.0.0.
 
 ## Build and test
 
@@ -32,5 +67,11 @@ Start-Process .\CodexWidget.exe -ArgumentList '--test' -Wait -PassThru | Select-
 ```
 
 The smoke test uses synthetic data, checks weekly parsing, alert thresholds and expiry, and renders preview.png. Exit code 0 indicates success.
+
+### Continuous integration
+
+[Windows build](https://github.com/DarkRafas/codex-weekly-widget/actions/workflows/windows.yml) runs on pushes to main, version tags starting with v, pull requests targeting main and manual dispatches. The [workflow](.github/workflows/windows.yml) compiles the widget on Windows Server 2022, runs the smoke test and checks for a newly rendered preview.
+
+Each successful run keeps an unsigned executable, its SHA-256 checksum and the preview for 14 days. These are development builds. The workflow cannot publish releases or sign binaries. The original v1.0.0 release predates this workflow.
 
 [MIT licensed](LICENSE). Independent project, unaffiliated with OpenAI.
