@@ -13,7 +13,7 @@ using F=System.Windows.Forms;
 using System.Threading;
 using System.Threading.Tasks;
 
-class Widget {
+partial class Widget {
  const string run=@"Software\Microsoft\Windows\CurrentVersion\Run";
  const string name="CodexWeeklyWidget";
  static string command="\""+F.Application.ExecutablePath+"\"";
@@ -24,7 +24,7 @@ class Widget {
  public class Limits {public string limit_id; public Sample primary,secondary;}
  public class Payload {public string type; public Limits rate_limits;}
  public class Record {public string timestamp; public Payload payload;}
- public class Options {public bool pin,alerts; public double x=-99999,y; public long cycle; public int warned; public Sample last;}
+ public class Options {public bool pin,alerts,skipUpdates; public double x=-99999,y; public long cycle; public int warned; public Sample last;}
  static Options opt=new Options();
  static Window w;
  static F.NotifyIcon tray;
@@ -126,6 +126,8 @@ class Widget {
  tray.MouseClick+=(s,e)=>{if(e.Button==F.MouseButtons.Left)Show();};
  Add("Show widget",Show);
  Add("Refresh",Check);
+ var update=Add("Check for updates (v"+Current+")",()=>UpdateCheck(true));
+ var auto=Add("Check on startup",()=>{opt.skipUpdates=!opt.skipUpdates;Save();});
  Add("Move to primary screen",()=>{Position();Show();});
  menu.Items.Add(new F.ToolStripSeparator());
  var pin=Add("Always on top",()=>{w.Topmost=opt.pin=!opt.pin;Save();});
@@ -134,12 +136,12 @@ class Widget {
  try{bool on=Startup();using(var k=Registry.CurrentUser.CreateSubKey(run)){if(on)k.DeleteValue(name,false);else k.SetValue(name,command);}}
  catch(Exception ex){MessageBox.Show(ex.Message);}
  });
- menu.Opening+=(s,e)=>{pin.Checked=opt.pin;alerts.Checked=opt.alerts;start.Checked=Startup();};
+ menu.Opening+=(s,e)=>{auto.Checked=!opt.skipUpdates;update.Enabled=!checking;pin.Checked=opt.pin;alerts.Checked=opt.alerts;start.Checked=Startup();};
  menu.Items.Add(new F.ToolStripSeparator());Add("Hide to tray",()=>w.Hide());Add("Exit",()=>w.Close());
  Label("more").MouseLeftButtonDown+=(s,e)=>{e.Handled=true;menu.Show(F.Cursor.Position);};
  Label("hide").MouseLeftButtonDown+=(s,e)=>{e.Handled=true;w.Hide();};
  w.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==System.Windows.Input.MouseButtonState.Pressed){w.DragMove();opt.x=w.Left;opt.y=w.Top;Save();}};
- w.Closed+=(s,e)=>{tray.Visible=false;tray.Dispose();menu.Dispose();};
+ w.Closed+=(s,e)=>{closed=true;tray.Visible=false;tray.Dispose();menu.Dispose();};
  }
  const string layout=@"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Title='Codex Weekly' Width='292' Height='222' AllowsTransparency='True' Background='Transparent' WindowStyle='None' ResizeMode='NoResize' ShowInTaskbar='False' Foreground='#F4F7FF' FontFamily='Segoe UI' UseLayoutRounding='True'>
  <Border Background='#F2141923' BorderBrush='#454F61' BorderThickness='1' CornerRadius='18' Padding='19,13'>
@@ -161,6 +163,7 @@ class Widget {
  [STAThread] static int Main(string[] args){
  w=(Window)XamlReader.Parse(layout);
  if(args.Contains("--test")){
+ if(!TestUpdates())return 3;
  var a=Parse(@"{""timestamp"":""2025-01-01T12:00:00Z"",""payload"":{""type"":""token_count"",""rate_limits"":{""limit_id"":""codex"",""secondary"":{""window_minutes"":10080,""used_percent"":42,""resets_at"":2000000000}}}}");
  if(a==null||a.used_percent!=42||Level(74)!=0||Level(75)!=75||Level(90)!=90||Level(95)!=95)return 1;
  a.stamp=DateTime.Now.Date.AddHours(9).ToUniversalTime();a.resets_at=DateTimeOffset.Now.AddDays(3).AddHours(4).ToUnixTimeSeconds();opt.last=a;tray=new F.NotifyIcon();Draw();
@@ -171,6 +174,16 @@ class Widget {
  }
  bool first;
  using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\CodexWidgetShow",out first)){
+ if(!first && args.Contains("--updated")){
+ signal.Dispose();
+ for(int attempt=0;attempt<100;attempt++){
+ System.Threading.Thread.Sleep(100);
+ EventWaitHandle old;
+ if(!EventWaitHandle.TryOpenExisting("Local\\CodexWidgetShow",out old))return Main(new string[0]);
+ old.Dispose();
+ }
+ return 4;
+ }
  if(!first){signal.Set();return 0;}
  try{opt=json.Deserialize<Options>(File.ReadAllText(settings))??new Options();}catch{}
  Position();
@@ -178,11 +191,8 @@ class Widget {
  w.Topmost=opt.pin;Setup();Draw();
  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};int ticks=0;
  timer.Tick+=(s,e)=>{if(signal.WaitOne(0))Show();Draw();if(++ticks%15==0)Check();};timer.Start();
- w.Loaded+=(s,e)=>Check();
+ w.Loaded+=(s,e)=>{Check();if(!opt.skipUpdates)UpdateCheck(false);};
  return new Application().Run(w);
  }
  }
 }
-
-
-

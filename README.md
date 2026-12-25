@@ -3,7 +3,7 @@
 [![Windows build](https://github.com/DarkRafas/codex-weekly-widget/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/DarkRafas/codex-weekly-widget/actions/workflows/windows.yml)
 [Download for Windows](https://github.com/DarkRafas/codex-weekly-widget/releases/latest) · [Privacy policy](#data-and-limitations) · [Code signing policy](#code-signing-policy)
 
-Keep your weekly Codex usage and reset countdown on your Windows desktop. This unofficial widget reads local Codex session logs. It makes no network requests and needs no API key.
+Keep your weekly Codex usage and reset countdown on your Windows desktop. This unofficial widget reads local Codex session logs. Usage tracking works offline and needs no API key. Update checks contact GitHub.
 
 ![Widget showing sample usage of 42 percent](preview.png)
 
@@ -13,7 +13,7 @@ Keep your weekly Codex usage and reset countdown on your Windows desktop. This u
 2. Run it on Windows 10 or 11 with .NET Framework 4.8. The executable is unsigned. You can compare its SHA-256 hash with the release notes using `Get-FileHash .\CodexWidget.exe` in PowerShell.
 3. Use Codex on the same PC. The widget checks for new reports every 15 seconds and updates the countdown every second.
 
-Drag the widget to move it. Open **•••** for always-on-top, startup, refresh, screen recovery, and alerts at 75%, 90% and 95%. Optional features start disabled. Alerts apply to newly reached thresholds. The bar turns orange at 75% and red at 90%.
+Drag the widget to move it. Open **•••** for always-on-top, startup, refresh, screen recovery, and alerts at 75%, 90% and 95%. Alerts, always-on-top and Windows startup start disabled. Alerts apply to newly reached thresholds. The bar turns orange at 75% and red at 90%.
 
 Click **−** to hide the widget. Click its tray icon or run the executable again to restore it. Right-click the tray icon and choose **Exit** before replacing the executable.
 
@@ -21,13 +21,23 @@ Click **−** to hide the widget. Click its tray icon or run the executable agai
 
 ### Privacy policy
 
-The widget has no telemetry and sends no information to other systems. It processes session files locally to find weekly usage events. Enabling **Start with Windows** adds the executable path to the current user's Windows startup registry entries. Disabling the option removes that entry.
+The widget has no telemetry. Update checks send an HTTPS request to the public GitHub releases API with the widget version in the User-Agent. GitHub receives your IP address and request metadata. Approved downloads use GitHub release hosting. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). No Codex logs, usage readings, settings or credentials are uploaded. It processes session files locally to find weekly usage events. Enabling **Start with Windows** adds the executable path to the current user's Windows startup registry entries. Disabling the option removes that entry.
 
 The widget reads recent rollout JSONL files under `%USERPROFILE%\.codex\sessions` or `%CODEX_HOME%\sessions`. These files can contain private conversations. Please keep them out of issue reports. The widget saves preferences, window position, alert state and the last weekly reading in `%LOCALAPPDATA%\CodexWeeklyWidget\settings.json`.
 
 It looks for a 10,080-minute Codex limit in either usage window. The reported timestamp shows how fresh the reading is. If the reset passes, the widget waits for a new report. Activity on other devices and account switches can leave an old reading on screen. Only recent logs and the last 4 MiB of each candidate file are checked. Some plans or client versions may omit these events. Changes to Codex log formats may break detection.
 
 To uninstall, disable **Start with Windows**, exit, and delete the executable and settings folder.
+
+## Updates
+
+Starting with v1.1.0, the widget checks GitHub once per launch for a newer stable release. Use **••• → Check for updates** to check manually or turn off **Check on startup**. If GitHub is unavailable, usage tracking continues offline.
+
+Choose **Yes** to download, verify, install and restart. Choose **No** to keep your current version without downloading the executable. The updater checks file size, the GitHub SHA-256 digest and the embedded version. Only approve updates if you trust this repository. A compromised release could contain both a malicious file and its matching checksum.
+
+Use a folder you can write to. Each upgrade leaves a backup beside the executable ending in .bak. If the new version fails to start, exit the widget, move the new file aside and rename the most recent backup to the original filename. Settings are stored separately.
+
+**Upgrading from v1.0.0?** Exit from the tray menu, replace the executable with the [latest release](https://github.com/DarkRafas/codex-weekly-widget/releases/latest) and start it again. This first upgrade is manual.
 
 ## Troubleshooting
 
@@ -42,7 +52,7 @@ To uninstall, disable **Start with Windows**, exit, and delete the executable an
 
 ## Code signing policy
 
-**Version 1.0.0 is unsigned.** We are preparing to apply for free code signing through [SignPath.io](https://about.signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/). The project has not received approval. No signing integration is active.
+**Versions 1.0.0 and 1.1.0 are unsigned.** We are preparing to apply for free code signing through [SignPath.io](https://about.signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/). The project has not received approval. No signing integration is active.
 
 [DarkRafas](https://github.com/DarkRafas) is the sole maintainer, committer, reviewer and release approver. There is no independent review step today. See the [privacy policy](#data-and-limitations) for details on local data handling.
 
@@ -55,7 +65,7 @@ Get-FileHash .\CodexWidget.exe -Algorithm SHA256
 Get-AuthenticodeSignature .\CodexWidget.exe | Select-Object Status, SignerCertificate
 ```
 
-Compare the full hash with the [release notes for your version](https://github.com/DarkRafas/codex-weekly-widget/releases). If it differs, do not run the file. A matching checksum confirms the file matches the published hash. It does not establish publisher identity. Expect **NotSigned** for v1.0.0.
+Compare the full hash with the [release notes for your version](https://github.com/DarkRafas/codex-weekly-widget/releases). If it differs, do not run the file. A matching checksum confirms the file matches the published hash. It does not establish publisher identity. Expect **NotSigned** for v1.0.0 and v1.1.0.
 
 ## Build and test
 
@@ -66,7 +76,7 @@ From PowerShell on 64-bit Windows with the .NET Framework 4.8 compiler installed
 Start-Process .\CodexWidget.exe -ArgumentList '--test' -Wait -PassThru | Select-Object ExitCode
 ```
 
-The smoke test uses synthetic data, checks weekly parsing, alert thresholds and expiry, and renders preview.png. Exit code 0 indicates success.
+The smoke test uses synthetic data, checks weekly parsing, alert thresholds, expiry, release selection, checksum rejection and rollback, and renders preview.png. Exit code 0 indicates success.
 
 ### Continuous integration
 
