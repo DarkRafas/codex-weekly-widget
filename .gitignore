@@ -1,0 +1,9 @@
+*.exe
+*.pdb
+*.json
+*.jsonl
+*.zip
+*.sha256
+.vs/
+bin/
+obj/
